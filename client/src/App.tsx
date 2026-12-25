@@ -10,13 +10,6 @@ import { CheckinsList } from './components/CheckinsList';
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [checkins, setCheckins] = useState<MonthlyCheckin[]>([]);
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
-
   // Check auth on mount
   useEffect(() => {
     authApi.me()
@@ -25,87 +18,99 @@ function App() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Load goals when user is authenticated
-  const loadGoals = useCallback(async () => {
-    if (!user) return;
-    try {
-      const data = await goalsApi.list();
-      setGoals(data);
-    } catch (err) {
-      console.error('Failed to load goals:', err);
-    }
-  }, [user]);
-
-  // Load checkins when user or month changes
-  const loadCheckins = useCallback(async () => {
-    if (!user) return;
-    try {
-      const data = await checkinsApi.list(selectedMonth);
-      setCheckins(data);
-    } catch (err) {
-      console.error('Failed to load checkins:', err);
-    }
-  }, [user, selectedMonth]);
-
-  useEffect(() => {
-    loadGoals();
-  }, [loadGoals]);
-
-  useEffect(() => {
-    loadCheckins();
-  }, [loadCheckins]);
-
-  const handleLogout = async () => {
+  if (loading) return <main className="container">Loading…</main>;
+  if (!user) return <AuthForm onSuccess={setUser} />;
+  return <Dashboard user={user} onLogout={async () => {
     await authApi.logout();
     setUser(null);
-    setGoals([]);
-    setCheckins([]);
-  };
+  }} />;
+}
 
-  if (loading) {
-    return (
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '100vh',
-        color: 'var(--text-secondary)'
-      }}>
-        <div className="fade-in">Loading...</div>
-      </div>
-    );
-  }
+function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const current = new Date().getFullYear();
+  const [year, setYear] = useState(current);
+  const [history, setHistory] = useState<number[]>([]);
+  const [historyError, setHistoryError] = useState(false);
+  const years = [...new Set([current, current + 1, ...history])].sort((a, b) => a - b);
 
-  if (!user) {
-    return <AuthForm onSuccess={setUser} />;
-  }
+  const loadHistory = useCallback(() => {
+    setHistoryError(false);
+    goalsApi.years().then(setHistory).catch(() => setHistoryError(true));
+  }, []);
+  useEffect(loadHistory, [loadHistory]);
+
+  const classic = year < 2027;
+  const yearPicker = (
+    <div className="years" role="group" aria-label="Resolution year">
+      {years.some(y => y < current) && (
+        <select aria-label="Previous years" value={year < current ? year : ''}
+          onChange={event => setYear(Number(event.target.value))}>
+          <option value="" disabled>History</option>
+          {years.filter(y => y < current).map(y => <option key={y}>{y}</option>)}
+        </select>
+      )}
+      <button aria-pressed={year === current} onClick={() => setYear(current)}>{current}</button>
+      <button aria-pressed={year === current + 1} onClick={() => setYear(current + 1)}>Plan {current + 1}</button>
+    </div>
+  );
 
   return (
-    <div className="fade-in">
-      <Header user={user} onLogout={handleLogout} />
-      
+    <div className={classic ? 'classic' : 'modern'}>
+      <Header user={user} onLogout={onLogout} yearPicker={classic ? yearPicker : null} />
       <main className="container">
-        <ProgressSummary goals={goals} />
-        
-        <div className="grid-2" style={{ marginTop: 24 }}>
-          <GoalsList 
-            goals={goals} 
-            onUpdate={loadGoals}
-          />
-          
-          <CheckinsList
-            checkins={checkins}
-            goals={goals}
-            selectedMonth={selectedMonth}
-            onMonthChange={setSelectedMonth}
-            onUpdate={loadCheckins}
-          />
-        </div>
+        {!classic && <div className="heading">
+          <h1>Year overview</h1>
+          {yearPicker}
+        </div>}
+        {historyError && <p role="alert">Couldn’t load history. <button className="btn-secondary" onClick={loadHistory}>Retry</button></p>}
+        <YearView key={year} year={year} classic={classic} />
       </main>
     </div>
   );
 }
 
+function YearView({ year, classic }: { year: number; classic: boolean }) {
+  const now = new Date();
+  const month = year === now.getFullYear() ? now.getMonth() + 1 : year > now.getFullYear() ? 1 : 12;
+  const [selectedMonth, setSelectedMonth] = useState(`${year}-${String(month).padStart(2, '0')}`);
+  const [goals, setGoals] = useState<Goal[] | null>(null);
+  const [checkins, setCheckins] = useState<MonthlyCheckin[]>([]);
+  const [error, setError] = useState('');
+  const [revision, refresh] = useState(0);
+  const onUpdate = useCallback(() => refresh(v => v + 1), []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([goalsApi.list(year), checkinsApi.list(selectedMonth)])
+      .then(([items, entries]) => {
+        if (!active) return;
+        setGoals(items);
+        setCheckins(entries);
+        setError('');
+      })
+      .catch(() => {
+        if (active) setError('Couldn’t load your tracker.');
+      });
+    return () => { active = false; };
+  }, [year, selectedMonth, revision]);
+
+  return (
+    <>
+      {error && <p role="alert">{error} <button className="btn-secondary" onClick={onUpdate}>Retry</button></p>}
+      {goals === null && !error && <p role="status">Loading {year}…</p>}
+      {goals && <>
+          <ProgressSummary goals={goals} year={year} classic={classic} />
+          <div className="grid-2">
+            <GoalsList classic={classic} year={year} goals={goals} onUpdate={onUpdate} />
+            <CheckinsList classic={classic} key={selectedMonth} checkins={checkins} goals={goals}
+              selectedMonth={selectedMonth} onMonthChange={value => {
+                setCheckins([]);
+                setSelectedMonth(value);
+              }} onUpdate={onUpdate} />
+          </div>
+      </>}
+    </>
+  );
+}
+
 export default App;
-
-

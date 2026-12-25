@@ -18,6 +18,7 @@ model User {
 
 model Goal {
   id            String    @id @default(cuid())
+  year          Int       @default(2026) // Existing goals predate annual planning.
   userId        String
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   title         String
@@ -37,6 +38,8 @@ model Goal {
   ruleLogs      String    @default("[]") // JSON array of log entries [{date, success, note?}]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+
+  @@index([userId, year, sortOrder])
 }
 
 model MonthlyCheckin {

@@ -7,14 +7,14 @@ const router = Router();
 
 router.use(authMiddleware);
 
-const createCheckinSchema = z.object({
-  monthKey: z.string().regex(/^\d{4}-\d{2}$/),
-});
-
 const updateCheckinSchema = z.object({
   highlight: z.string().optional(),
   blocker: z.string().optional(),
   notes: z.string().optional(),
+});
+
+const createCheckinSchema = updateCheckinSchema.extend({
+  monthKey: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
 });
 
 router.get('/', async (req: AuthRequest, res: Response) => {
@@ -46,22 +46,20 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
 router.post('/', async (req: AuthRequest, res: Response) => {
   try {
-    const { monthKey } = createCheckinSchema.parse(req.body);
+    const { monthKey, ...reflection } = createCheckinSchema.parse(req.body);
 
-    // Get current goals for snapshot
     const goals = await prisma.goal.findMany({
-      where: { userId: req.userId },
+      where: { userId: req.userId, year: Number(monthKey.slice(0, 4)) },
+      select: { id: true, title: true, target: true, unit: true, value: true, status: true },
     });
 
-    const snapshot: Record<string, { value: number; status: string }> = {};
-    goals.forEach((g) => {
-      snapshot[g.id] = { value: g.value, status: g.status };
-    });
+    const snapshot = Object.fromEntries(goals.map(({ id, ...goal }) => [id, goal]));
 
     const checkin = await prisma.monthlyCheckin.create({
       data: {
         userId: req.userId!,
         monthKey,
+        ...reflection,
         snapshotJson: JSON.stringify(snapshot),
       },
     });
@@ -94,27 +92,14 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
       return;
     }
 
-    // Get current goals for updated snapshot
-    const goals = await prisma.goal.findMany({
-      where: { userId: req.userId },
-    });
-
-    const snapshot: Record<string, { value: number; status: string }> = {};
-    goals.forEach((g) => {
-      snapshot[g.id] = { value: g.value, status: g.status };
-    });
-
     const checkin = await prisma.monthlyCheckin.update({
       where: { id },
-      data: {
-        ...data,
-        snapshotJson: JSON.stringify(snapshot),
-      },
+      data,
     });
 
     res.json({
       ...checkin,
-      snapshotJson: snapshot,
+      snapshotJson: JSON.parse(checkin.snapshotJson || '{}'),
     });
   } catch (error) {
     if (error instanceof z.ZodError) {

@@ -5,11 +5,13 @@ import { ConfirmDialog } from './ConfirmDialog';
 import styles from './GoalsList.module.scss';
 
 interface GoalsListProps {
+  classic: boolean;
+  year: number;
   goals: Goal[];
   onUpdate: () => void;
 }
 
-export function GoalsList({ goals, onUpdate }: GoalsListProps) {
+export function GoalsList({ classic, year, goals, onUpdate }: GoalsListProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -31,17 +33,15 @@ export function GoalsList({ goals, onUpdate }: GoalsListProps) {
   }, [scrollToGoalId, goals]);
 
   const handleCreate = async (data: CreateGoalInput) => {
-    await goalsApi.create(data);
+    await goalsApi.create({ ...data, year });
     setShowAddForm(false);
     onUpdate();
   };
 
-  const handleUpdate = async (id: string, data: UpdateGoalInput, skipRefresh = false) => {
+  const handleUpdate = async (id: string, data: UpdateGoalInput) => {
     await goalsApi.update(id, data);
     setEditingId(null);
-    if (!skipRefresh) {
-      onUpdate();
-    }
+    onUpdate();
   };
 
   const handleDeleteRequest = (id: string, title: string) => {
@@ -61,7 +61,7 @@ export function GoalsList({ goals, onUpdate }: GoalsListProps) {
   }, []);
 
   const handleMove = async (goalId: string, direction: 'up' | 'down') => {
-    await goalsApi.reorder(goalId, direction);
+    await goalsApi.reorder(goalId, direction, year);
     setScrollToGoalId(goalId); // Scroll to keep the moved goal in view
     onUpdate();
   };
@@ -127,7 +127,7 @@ export function GoalsList({ goals, onUpdate }: GoalsListProps) {
     newOrder.splice(targetIndex, 0, removed);
 
     // Update server with new order
-    await goalsApi.reorderBulk(newOrder.map(g => g.id));
+    await goalsApi.reorderBulk(newOrder.map(g => g.id), year);
     
     setDraggedId(null);
     setDragOverId(null);
@@ -137,12 +137,12 @@ export function GoalsList({ goals, onUpdate }: GoalsListProps) {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h2 className={styles.title}>🎯 Goals</h2>
+        <h2 className={styles.title}>{classic ? '🎯 Goals' : 'My resolutions'}</h2>
         <button 
           onClick={() => setShowAddForm(!showAddForm)} 
           className="btn-primary"
         >
-          {showAddForm ? 'Cancel' : '+ Add Goal'}
+          {showAddForm ? 'Cancel' : classic ? '+ Add Goal' : '+ Add resolution'}
         </button>
       </div>
 
@@ -156,6 +156,7 @@ export function GoalsList({ goals, onUpdate }: GoalsListProps) {
       <div className={styles.list}>
         {goals.map((goal, index) => (
           <GoalItem
+            classic={classic}
             key={goal.id}
             goal={goal}
             isEditing={editingId === goal.id}
@@ -169,7 +170,7 @@ export function GoalsList({ goals, onUpdate }: GoalsListProps) {
             }}
             onEdit={() => setEditingId(goal.id)}
             onCancelEdit={() => setEditingId(null)}
-            onUpdate={(data, skipRefresh) => handleUpdate(goal.id, data, skipRefresh)}
+            onUpdate={(data) => handleUpdate(goal.id, data)}
             onDelete={() => handleDeleteRequest(goal.id, goal.title)}
             onMoveUp={() => handleMove(goal.id, 'up')}
             onMoveDown={() => handleMove(goal.id, 'down')}
@@ -184,7 +185,15 @@ export function GoalsList({ goals, onUpdate }: GoalsListProps) {
 
         {goals.length === 0 && !showAddForm && (
           <div className={styles.empty}>
-            <p>No goals yet. Add your first goal to get started!</p>
+            {classic ? <p>No goals yet. Add your first goal to get started!</p> : <>
+            <span className="emptyIcon" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                <path d="M5 22V4q3-3 8-1t7 0v11q-3 2-7 0t-8 1" />
+              </svg>
+            </span>
+            <h3>No resolutions yet</h3>
+            <p>Add your first resolution for {year}.</p>
+            </>}
           </div>
         )}
       </div>
@@ -261,7 +270,7 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
       <div className={styles.formRow}>
         <div className={styles.formField} style={{ flex: 2 }}>
           <label className="label">Title</label>
-          <input
+          <input autoFocus aria-label="Title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -271,10 +280,10 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
         </div>
         <div className={styles.formField}>
           <label className="label">Type</label>
-          <select value={type} onChange={(e) => setType(e.target.value as GoalType)}>
-            <option value="counter">Counter</option>
-            <option value="binary">Binary</option>
-            <option value="rule">Habit/Rule</option>
+          <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value as GoalType)}>
+            <option value="counter">Numeric target</option>
+            <option value="binary">One-time goal</option>
+            <option value="rule">Recurring habit</option>
           </select>
         </div>
       </div>
@@ -283,7 +292,7 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
         <div className={styles.formRow}>
           <div className={styles.formField}>
             <label className="label">Target</label>
-            <input
+            <input aria-label="Target"
               type="number"
               value={target}
               onChange={(e) => setTarget(e.target.value)}
@@ -292,7 +301,7 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
           </div>
           <div className={styles.formField}>
             <label className="label">Unit</label>
-            <input
+            <input aria-label="Unit"
               type="text"
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
@@ -307,14 +316,14 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
           <div className={styles.formRow}>
             <div className={styles.formField}>
               <label className="label">Rule Type</label>
-              <select value={ruleType} onChange={(e) => setRuleType(e.target.value as RuleType)}>
+              <select aria-label="Rule Type" value={ruleType} onChange={(e) => setRuleType(e.target.value as RuleType)}>
                 <option value="avoid">Avoid (e.g., no sugar)</option>
                 <option value="achieve">Achieve (e.g., gym 3x/week)</option>
               </select>
             </div>
             <div className={styles.formField}>
               <label className="label">Period</label>
-              <select value={rulePeriod} onChange={(e) => setRulePeriod(e.target.value as RulePeriod)}>
+              <select aria-label="Period" value={rulePeriod} onChange={(e) => setRulePeriod(e.target.value as RulePeriod)}>
                 <option value="day">Daily</option>
                 <option value="week">Weekly</option>
                 <option value="month">Monthly</option>
@@ -324,7 +333,7 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
           {ruleType === 'achieve' && (
             <div className={styles.formField}>
               <label className="label">Target per {rulePeriod}</label>
-              <input
+              <input aria-label={`Target per ${rulePeriod}`}
                 type="number"
                 value={ruleTarget}
                 onChange={(e) => setRuleTarget(e.target.value)}
@@ -355,7 +364,7 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
           </ul>
         )}
         <div className={styles.formMilestoneAdd}>
-          <input
+          <input aria-label="Milestones optional"
             type="text"
             value={newMilestoneText}
             onChange={(e) => setNewMilestoneText(e.target.value)}
@@ -380,7 +389,7 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
 
       <div className={styles.formField}>
         <label className="label">Notes</label>
-        <textarea
+        <textarea aria-label="Notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Additional notes..."
@@ -401,6 +410,7 @@ function GoalForm({ goal, onSubmit, onCancel }: GoalFormProps) {
 }
 
 interface GoalItemProps {
+  classic: boolean;
   goal: Goal;
   isEditing: boolean;
   isFirst: boolean;
@@ -410,7 +420,7 @@ interface GoalItemProps {
   itemRef: (el: HTMLDivElement | null) => void;
   onEdit: () => void;
   onCancelEdit: () => void;
-  onUpdate: (data: UpdateGoalInput, skipRefresh?: boolean) => void;
+  onUpdate: (data: UpdateGoalInput) => void;
   onDelete: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -442,7 +452,7 @@ function formatDateLocal(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function getWeekDates(): string[] {
+function getWeekDates(year: number): string[] {
   const today = new Date();
   const dayOfWeek = today.getDay();
   const monday = new Date(today);
@@ -454,7 +464,7 @@ function getWeekDates(): string[] {
     date.setDate(monday.getDate() + i);
     dates.push(formatDateLocal(date));
   }
-  return dates;
+  return dates.filter(date => date.startsWith(`${year}-`));
 }
 
 function getMonthDates(): string[] {
@@ -485,7 +495,7 @@ function parseMilestones(milestones: Milestone[] | string | undefined): Mileston
 }
 
 function GoalItem({ 
-  goal, isEditing, isFirst, isLast, isDragging, isDragOver, itemRef,
+  classic, goal, isEditing, isFirst, isLast, isDragging, isDragOver, itemRef,
   onEdit, onCancelEdit, onUpdate, onDelete, onMoveUp, onMoveDown,
   onDragStart, onDragEnd, onDragEnter, onDragLeave, onDragOver, onDrop 
 }: GoalItemProps) {
@@ -526,7 +536,7 @@ function GoalItem({
       setStatus(newStatus);
     }
     if (v !== goal.value || newStatus !== goal.status) {
-      await onUpdate({ value: v, status: newStatus }, true); // skipRefresh = true
+      await onUpdate({ value: v, status: newStatus });
     }
   };
 
@@ -538,7 +548,7 @@ function GoalItem({
       ? 'done' 
       : newValue > 0 ? 'in_progress' : status;
     setStatus(newStatus);
-    await onUpdate({ value: newValue, status: newStatus }, true); // skipRefresh = true
+    await onUpdate({ value: newValue, status: newStatus });
   };
 
   const handleDecrement = async () => {
@@ -558,10 +568,11 @@ function GoalItem({
     if (newStatus !== status) {
       setStatus(newStatus);
     }
-    await onUpdate({ value: newValue, status: newStatus }, true); // skipRefresh = true
+    await onUpdate({ value: newValue, status: newStatus });
   };
 
   const handleRuleLog = async (date: string, success: boolean) => {
+    if (!date.startsWith(`${goal.year}-`)) return;
     let newLogs: RuleLogEntry[];
     const period = goal.rulePeriod || 'week';
     const target = goal.ruleTarget || 1;
@@ -606,7 +617,7 @@ function GoalItem({
     }
     
     // Calculate compliance percentage
-    const periodDates = period === 'week' ? getWeekDates() : period === 'month' ? getMonthDates() : [formatDateLocal(new Date())];
+    const periodDates = period === 'week' ? getWeekDates(goal.year) : period === 'month' ? getMonthDates() : [formatDateLocal(new Date())];
     const periodLogs = newLogs.filter(l => periodDates.includes(l.date));
     
     let newValue = 0;
@@ -630,7 +641,7 @@ function GoalItem({
       m.id === milestoneId ? { ...m, done: !m.done } : m
     );
     setLocalMilestones(updatedMilestones);
-    await onUpdate({ milestones: updatedMilestones }, true);
+    await onUpdate({ milestones: updatedMilestones });
   };
 
   const handleAddMilestone = async () => {
@@ -642,14 +653,14 @@ function GoalItem({
     };
     const updatedMilestones = [...localMilestones, newMilestone];
     setLocalMilestones(updatedMilestones);
-    await onUpdate({ milestones: updatedMilestones }, true);
+    await onUpdate({ milestones: updatedMilestones });
     setNewMilestoneText('');
   };
 
   const handleDeleteMilestone = async (milestoneId: string) => {
     const updatedMilestones = localMilestones.filter(m => m.id !== milestoneId);
     setLocalMilestones(updatedMilestones);
-    await onUpdate({ milestones: updatedMilestones }, true);
+    await onUpdate({ milestones: updatedMilestones });
   };
 
   const statusColors: Record<GoalStatus, string> = {
@@ -664,10 +675,14 @@ function GoalItem({
     done: 'Done',
   };
 
-  const typeIcons: Record<GoalType, string> = {
-    counter: '📊',
+  const typeIcons: Record<GoalType, string> = classic ? {
+    counter: '📈',
     binary: '✓',
     rule: '📏',
+  } : {
+    counter: '↗',
+    binary: '✓',
+    rule: '↻',
   };
 
   if (isEditing) {
@@ -725,11 +740,11 @@ function GoalItem({
           >
             ↓
           </button>
-          <button onClick={onEdit} className="btn-ghost btn-icon" title="Edit">
-            ✏️
+          <button onClick={onEdit} className="btn-ghost btn-small" title="Edit">
+            Edit
           </button>
-          <button onClick={onDelete} className="btn-ghost btn-icon" title="Delete">
-            🗑️
+          <button onClick={onDelete} className="btn-ghost btn-small" title="Delete">
+            Delete
           </button>
         </div>
       </div>
@@ -747,7 +762,7 @@ function GoalItem({
               </button>
               <div className={styles.stepperValue}>
                 <input
-                  type="number"
+                  type="number" aria-label={`Progress for ${goal.title}`}
                   value={value}
                   onChange={(e) => setValue(Math.max(0, parseFloat(e.target.value) || 0))}
                   onFocus={(e) => e.target.select()}
@@ -785,7 +800,10 @@ function GoalItem({
           </div>
         )}
 
-        {goal.type === 'rule' && (
+        {goal.type === 'rule' && goal.year !== new Date().getFullYear() && (
+          <p>Habit tracking {goal.year > new Date().getFullYear() ? 'starts January 1' : 'ended December 31'}, {goal.year}.</p>
+        )}
+        {goal.type === 'rule' && goal.year === new Date().getFullYear() && (
           <RuleTracker 
             goal={goal} 
             ruleLogs={ruleLogs} 
@@ -900,13 +918,13 @@ function RuleTracker({ goal, ruleLogs, onLogToggle }: RuleTrackerProps) {
   const ruleType = goal.ruleType || 'avoid';
   
   const periodDates = useMemo(() => {
-    if (period === 'week') return getWeekDates();
+    if (period === 'week') return getWeekDates(goal.year);
     if (period === 'month') return getMonthDates();
     return [formatDateLocal(new Date())];
-  }, [period]);
+  }, [period, goal.year]);
 
   const today = formatDateLocal(new Date());
-  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
 
   const getLogForDate = (date: string) => ruleLogs.find(l => l.date === date);
 
@@ -931,15 +949,15 @@ function RuleTracker({ goal, ruleLogs, onLogToggle }: RuleTrackerProps) {
       
       {period === 'week' && (
         <div className={styles.weekGrid}>
-          {periodDates.map((date, i) => {
+          {periodDates.map((date) => {
             const log = getLogForDate(date);
             const isToday = date === today;
             const isFuture = date > today;
-            const dayNum = new Date(date).getDate();
+            const dayNum = Number(date.slice(-2));
             
             return (
               <div key={date} className={styles.dayCell}>
-                <span className={styles.dayName}>{dayNames[i]}</span>
+                <span className={styles.dayName}>{weekday.format(new Date(date + 'T12:00:00'))}</span>
                 <button
                   className={`${styles.dayBtn} ${
                     log?.success ? styles.daySuccess : 
@@ -977,7 +995,7 @@ function RuleTracker({ goal, ruleLogs, onLogToggle }: RuleTrackerProps) {
             const log = getLogForDate(date);
             const isToday = date === today;
             const isFuture = date > today;
-            const dayNum = new Date(date).getDate();
+            const dayNum = Number(date.slice(-2));
             
             return (
               <button

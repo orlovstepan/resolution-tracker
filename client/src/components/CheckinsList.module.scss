@@ -27,16 +27,29 @@
 }
 
 .monthSelect {
-  min-width: 160px;
+  :global(.classic) & { min-width: 160px; }
 }
 
 .list {
-  max-height: 600px;
-  overflow-y: auto;
+  overflow-wrap: anywhere;
+  :global(.classic) & {
+    max-height: 600px;
+    overflow-y: auto;
+  }
 }
 
 .empty {
   padding: 40px 20px;
+  :global(.modern) & {
+    padding: 48px 18px;
+    h3 {
+      color: var(--text-primary);
+      font-size: 18px;
+      letter-spacing: -.35px;
+      margin-bottom: 4px;
+    }
+    p { font-size: 14px; }
+  }
   text-align: center;
   color: var(--text-secondary);
 }
@@ -193,3 +206,12 @@
   }
 }
 
+
+:global(.modern) {
+  .header { flex-direction: column; align-items: stretch; }
+  .controls {
+    justify-content: space-between;
+    .monthSelect { flex: 1; min-width: 0; }
+    button { white-space: nowrap; }
+  }
+}

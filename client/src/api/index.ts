@@ -49,14 +49,18 @@ export const authApi = {
 
 // Goals API
 export const goalsApi = {
-  async list(): Promise<Goal[]> {
-    const res = await fetch(`${API_BASE}/goals`, {
+  async years(): Promise<number[]> {
+    return handleResponse<number[]>(await fetch(`${API_BASE}/goals/years`, { credentials: 'include' }));
+  },
+
+  async list(year: number): Promise<Goal[]> {
+    const res = await fetch(`${API_BASE}/goals?year=${year}`, {
       credentials: 'include',
     });
     return handleResponse<Goal[]>(res);
   },
 
-  async create(data: CreateGoalInput): Promise<Goal> {
+  async create(data: CreateGoalInput & { year: number }): Promise<Goal> {
     const res = await fetch(`${API_BASE}/goals`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -84,22 +88,22 @@ export const goalsApi = {
     await handleResponse(res);
   },
 
-  async reorder(goalId: string, direction: 'up' | 'down'): Promise<void> {
+  async reorder(goalId: string, direction: 'up' | 'down', year: number): Promise<void> {
     const res = await fetch(`${API_BASE}/goals/reorder`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ goalId, direction }),
+      body: JSON.stringify({ goalId, direction, year }),
     });
     await handleResponse(res);
   },
 
-  async reorderBulk(goalIds: string[]): Promise<void> {
+  async reorderBulk(goalIds: string[], year: number): Promise<void> {
     const res = await fetch(`${API_BASE}/goals/reorder-bulk`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ goalIds }),
+      body: JSON.stringify({ goalIds, year }),
     });
     await handleResponse(res);
   },
@@ -115,12 +119,12 @@ export const checkinsApi = {
     return handleResponse<MonthlyCheckin[]>(res);
   },
 
-  async create(monthKey: string): Promise<MonthlyCheckin> {
+  async create(monthKey: string, data: UpdateCheckinInput): Promise<MonthlyCheckin> {
     const res = await fetch(`${API_BASE}/checkins`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ monthKey }),
+      body: JSON.stringify({ monthKey, ...data }),
     });
     return handleResponse<MonthlyCheckin>(res);
   },

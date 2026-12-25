@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { User } from '../types';
 import { authApi } from '../api';
 import styles from './AuthForm.module.scss';
-import logo from '../assets/logo.png';
+import { Mark } from './Mark';
 
 interface AuthFormProps {
   onSuccess: (user: User) => void;
@@ -37,10 +37,10 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
       <div className={styles.card}>
         <div className={styles.header}>
           <div className={styles.logoWrapper}>
-            <img src={logo} alt="Resolution Tracker" className={styles.logoImage} />
+            <Mark />
             <h1 className={styles.title}>Resolution Tracker</h1>
           </div>
-          <p className={styles.subtitle}>Track your 2026 goals and monthly progress</p>
+          <p className={styles.subtitle}>Set yearly goals and reflect on your progress each month.</p>
         </div>
 
         <div className={styles.tabs}>

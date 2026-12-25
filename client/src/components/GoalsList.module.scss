@@ -19,12 +19,25 @@
 }
 
 .list {
-  max-height: 600px;
-  overflow-y: auto;
+  overflow-wrap: anywhere;
+  :global(.classic) & {
+    max-height: 600px;
+    overflow-y: auto;
+  }
 }
 
 .empty {
   padding: 40px 20px;
+  :global(.modern) & {
+    padding: 48px 18px;
+    h3 {
+      color: var(--text-primary);
+      font-size: 18px;
+      letter-spacing: -.35px;
+      margin-bottom: 4px;
+    }
+    p { font-size: 14px; }
+  }
   text-align: center;
   color: var(--text-secondary);
 }
@@ -156,7 +169,7 @@
 }
 
 .itemDragOver {
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(8, 118, 106, 0.1);
   border-top: 2px solid var(--accent-primary);
 }
 
@@ -196,7 +209,7 @@
 .itemActions {
   display: flex;
   gap: 4px;
-  opacity: 0;
+  opacity: 1;
   transition: opacity 0.2s ease;
 }
 
@@ -489,7 +502,7 @@
 
 .dayToday {
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(255, 107, 53, 0.2);
+  box-shadow: 0 0 0 2px rgba(8, 118, 106, 0.2);
 }
 
 .dayFuture {
@@ -720,7 +733,7 @@
 
   input {
     position: absolute;
-    opacity: 0;
+    opacity: 1;
     cursor: pointer;
     height: 0;
     width: 0;
@@ -764,7 +777,7 @@
 }
 
 .milestoneDelete {
-  opacity: 0;
+  opacity: 1;
   background: none;
   border: none;
   color: var(--text-muted);
@@ -852,3 +865,31 @@
   }
 }
 
+
+.itemHeader, .formRow { flex-wrap: wrap; }
+.formField { min-width: min(135px, 100%); }
+.itemActions { flex-wrap: wrap; }
+
+:global(.classic) {
+  .itemActions, .milestoneDelete { opacity: 0; }
+  .item:focus-within .itemActions,
+  .milestoneItem:focus-within .milestoneDelete { opacity: 1; }
+  @media (hover: none) {
+    .itemActions, .milestoneDelete { opacity: 1; }
+  }
+}
+
+:global(.modern) {
+  .itemTitle { font-size: 17px; font-weight: 600; }
+  .typeIcon {
+    display: grid;
+    place-items: center;
+    background: #e0f4ef;
+    color: #08766a;
+    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    font-size: 18px;
+  }
+}

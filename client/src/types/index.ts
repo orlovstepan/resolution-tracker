@@ -21,6 +21,7 @@ export interface Milestone {
 }
 
 export interface Goal {
+  year: number;
   id: string;
   userId: string;
   title: string;
@@ -42,6 +43,9 @@ export interface Goal {
 }
 
 export interface GoalSnapshot {
+  title?: string;
+  target?: number | null;
+  unit?: string | null;
   value: number;
   status: string;
 }

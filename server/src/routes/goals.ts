@@ -7,7 +7,10 @@ const router = Router();
 
 router.use(authMiddleware);
 
+const yearSchema = z.number().int().min(1000).max(9999).default(2026);
+
 const createGoalSchema = z.object({
+  year: yearSchema,
   title: z.string().min(1),
   type: z.enum(['counter', 'binary', 'rule']),
   unit: z.string().optional(),
@@ -54,10 +57,29 @@ const updateGoalSchema = z.object({
   ruleLogs: z.array(ruleLogEntrySchema).optional(),
 });
 
+router.get('/years', async (req: AuthRequest, res: Response) => {
+  try {
+    const where = { userId: req.userId };
+    const [goals, checkins] = await Promise.all([
+      prisma.goal.findMany({ where, select: { year: true }, distinct: ['year'] }),
+      prisma.monthlyCheckin.findMany({ where, select: { monthKey: true }, distinct: ['monthKey'] }),
+    ]);
+    const years = new Set(goals.map(goal => goal.year));
+    for (const { monthKey } of checkins) {
+      if (/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(monthKey)) years.add(Number(monthKey.slice(0, 4)));
+    }
+    res.json([...years].sort((a, b) => b - a));
+  } catch (error) {
+    console.error('Get years error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 router.get('/', async (req: AuthRequest, res: Response) => {
   try {
+    const year = z.string().regex(/^\d{4}$/).transform(Number).optional().pipe(yearSchema).parse(req.query.year);
     const goals = await prisma.goal.findMany({
-      where: { userId: req.userId },
+      where: { userId: req.userId, year },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
     
@@ -70,6 +92,10 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     
     res.json(goalsWithParsedFields);
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({ error: error.errors[0].message });
+      return;
+    }
     console.error('Get goals error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -79,30 +105,20 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   try {
     const data = createGoalSchema.parse(req.body);
     
-    // Shift all existing goals down by 1 to make room at the top
-    await prisma.goal.updateMany({
-      where: { userId: req.userId },
-      data: { sortOrder: { increment: 1 } },
-    });
-    
-    const goal = await prisma.goal.create({
-      data: {
-        title: data.title,
-        type: data.type,
-        unit: data.unit,
-        target: data.target,
-        notes: data.notes,
-        ruleType: data.ruleType,
-        ruleTarget: data.ruleTarget,
-        rulePeriod: data.rulePeriod,
-        milestones: data.milestones ? JSON.stringify(data.milestones) : undefined,
-        userId: req.userId!,
-        value: 0,
-        status: 'not_started',
-        sortOrder: 0, // New goals go to the top
-      },
-    });
-    
+    const [, goal] = await prisma.$transaction([
+      prisma.goal.updateMany({
+        where: { userId: req.userId, year: data.year },
+        data: { sortOrder: { increment: 1 } },
+      }),
+      prisma.goal.create({
+        data: {
+          ...data,
+          milestones: data.milestones ? JSON.stringify(data.milestones) : undefined,
+          userId: req.userId!,
+        },
+      }),
+    ]);
+
     // Parse milestones back to array for response
     const response = {
       ...goal,
@@ -190,11 +206,14 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
 // Reorder goals (arrow buttons)
 router.post('/reorder', async (req: AuthRequest, res: Response) => {
   try {
-    const { goalId, direction } = req.body as { goalId: string; direction: 'up' | 'down' };
+    const { goalId, direction, year } = z.object({
+      goalId: z.string(),
+      direction: z.enum(['up', 'down']),
+      year: yearSchema,
+    }).parse(req.body);
 
-    // Get all goals for this user ordered by sortOrder
     const goals = await prisma.goal.findMany({
-      where: { userId: req.userId },
+      where: { userId: req.userId, year },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
 
@@ -227,6 +246,10 @@ router.post('/reorder', async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({ error: error.errors[0].message });
+      return;
+    }
     console.error('Reorder goals error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -235,22 +258,19 @@ router.post('/reorder', async (req: AuthRequest, res: Response) => {
 // Bulk reorder goals (drag and drop)
 router.post('/reorder-bulk', async (req: AuthRequest, res: Response) => {
   try {
-    const { goalIds } = req.body as { goalIds: string[] };
+    const { goalIds, year } = z.object({
+      goalIds: z.array(z.string()),
+      year: yearSchema,
+    }).parse(req.body);
 
-    if (!goalIds || !Array.isArray(goalIds)) {
-      res.status(400).json({ error: 'goalIds array is required' });
-      return;
-    }
-
-    // Verify all goals belong to this user
     const goals = await prisma.goal.findMany({
-      where: { userId: req.userId },
+      where: { userId: req.userId, year },
     });
 
     const userGoalIds = new Set(goals.map(g => g.id));
     const allValid = goalIds.every(id => userGoalIds.has(id));
 
-    if (!allValid) {
+    if (!allValid || goalIds.length !== goals.length || new Set(goalIds).size !== goals.length) {
       res.status(400).json({ error: 'Invalid goal IDs' });
       return;
     }
@@ -267,6 +287,10 @@ router.post('/reorder-bulk', async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({ error: error.errors[0].message });
+      return;
+    }
     console.error('Bulk reorder goals error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }

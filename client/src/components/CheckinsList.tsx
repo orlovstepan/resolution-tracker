@@ -5,6 +5,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import styles from './CheckinsList.module.scss';
 
 interface CheckinsListProps {
+  classic: boolean;
   checkins: MonthlyCheckin[];
   goals: Goal[];
   selectedMonth: string;
@@ -13,6 +14,7 @@ interface CheckinsListProps {
 }
 
 export function CheckinsList({ 
+  classic,
   checkins, 
   goals, 
   selectedMonth, 
@@ -24,11 +26,7 @@ export function CheckinsList({
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; date: string } | null>(null);
 
   const handleCreate = async (data: UpdateCheckinInput) => {
-    const checkin = await checkinsApi.create(selectedMonth);
-    // Update with the details
-    if (data.highlight || data.blocker || data.notes) {
-      await checkinsApi.update(checkin.id, data);
-    }
+    await checkinsApi.create(selectedMonth, data);
     setShowCreateForm(false);
     onUpdate();
   };
@@ -55,8 +53,11 @@ export function CheckinsList({
     setDeleteConfirm(null);
   }, []);
 
-  // Generate month options (current year and previous year)
-  const monthOptions = generateMonthOptions();
+  const year = Number(selectedMonth.slice(0, 4));
+  const monthOptions = Array.from({ length: 12 }, (_, index) => ({
+    value: `${year}-${String(index + 1).padStart(2, '0')}`,
+    label: new Date(year, index).toLocaleDateString('en-US', { month: 'long', year: classic ? 'numeric' : undefined }),
+  }));
 
   const formatMonth = (monthKey: string) => {
     const [year, month] = monthKey.split('-');
@@ -67,10 +68,10 @@ export function CheckinsList({
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h2 className={styles.title}>📅 Monthly Check-ins</h2>
+        <h2 className={styles.title}>{classic ? '📅 Monthly Check-ins' : 'Monthly check-ins'}</h2>
         <div className={styles.controls}>
           <select 
-            value={selectedMonth} 
+            aria-label="Check-in month" value={selectedMonth}
             onChange={(e) => onMonthChange(e.target.value)}
             className={styles.monthSelect}
           >
@@ -80,7 +81,7 @@ export function CheckinsList({
           </select>
           <button 
             onClick={() => setShowCreateForm(!showCreateForm)} 
-            className="btn-primary btn-small"
+            className={classic ? 'btn-primary btn-small' : 'btn-secondary btn-small'}
           >
             {showCreateForm ? 'Cancel' : '+ Check-in'}
           </button>
@@ -111,8 +112,19 @@ export function CheckinsList({
 
         {checkins.length === 0 && !showCreateForm && (
           <div className={styles.empty}>
-            <p>No check-ins for {formatMonth(selectedMonth)} yet.</p>
-            <p className={styles.emptyHint}>Create one to snapshot your current progress!</p>
+            {classic ? <>
+              <p>No check-ins for {formatMonth(selectedMonth)} yet.</p>
+              <p className={styles.emptyHint}>Create one to snapshot your current progress!</p>
+            </> : <>
+            <span className="emptyIcon journal" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                <rect x="4" y="3" width="16" height="18" rx="3" />
+                <path d="M8 3v18m4-13h4m-4 4h3" />
+              </svg>
+            </span>
+            <h3>No check-ins for {formatMonth(selectedMonth)}</h3>
+            <p className={styles.emptyHint}>Save your progress and reflect on the month.</p>
+            </>}
           </div>
         )}
       </div>
@@ -129,21 +141,6 @@ export function CheckinsList({
       />
     </div>
   );
-}
-
-function generateMonthOptions(): { value: string; label: string }[] {
-  const options: { value: string; label: string }[] = [];
-  const now = new Date();
-  
-  // Go back 12 months and forward 1 month
-  for (let i = -12; i <= 1; i++) {
-    const date = new Date(now.getFullYear(), now.getMonth() + i, 1);
-    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    options.push({ value, label });
-  }
-  
-  return options.reverse();
 }
 
 interface CheckinFormProps {
@@ -171,13 +168,13 @@ function CheckinForm({ month, onSubmit, onCancel }: CheckinFormProps) {
   return (
     <form onSubmit={handleSubmit} className={styles.createForm}>
       <div className={styles.createFormHeader}>
-        <span className={styles.createFormTitle}>📸 New Check-in for {month}</span>
-        <span className={styles.createFormHint}>Snapshots your current goal progress</span>
+        <span className={styles.createFormTitle}>New check-in for {month}</span>
+        <span className={styles.createFormHint}>Saves your progress as it is today.</span>
       </div>
 
       <div className={styles.field}>
-        <label className="label">✨ Highlight</label>
-        <textarea
+        <label className="label">Highlight</label>
+        <textarea aria-label="Highlight"
           value={highlight}
           onChange={(e) => setHighlight(e.target.value)}
           placeholder="What went well this month?"
@@ -186,8 +183,8 @@ function CheckinForm({ month, onSubmit, onCancel }: CheckinFormProps) {
       </div>
 
       <div className={styles.field}>
-        <label className="label">🚧 Blocker</label>
-        <textarea
+        <label className="label">Blocker</label>
+        <textarea aria-label="Blocker"
           value={blocker}
           onChange={(e) => setBlocker(e.target.value)}
           placeholder="What held you back?"
@@ -196,8 +193,8 @@ function CheckinForm({ month, onSubmit, onCancel }: CheckinFormProps) {
       </div>
 
       <div className={styles.field}>
-        <label className="label">📝 Notes</label>
-        <textarea
+        <label className="label">Notes</label>
+        <textarea aria-label="Notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Any additional thoughts..."
@@ -284,7 +281,7 @@ function CheckinItem({
 
         <div className={styles.editForm}>
           <div className={styles.field}>
-            <label className="label">✨ Highlight</label>
+            <label className="label">Highlight</label>
             <textarea
               value={highlight}
               onChange={(e) => setHighlight(e.target.value)}
@@ -294,7 +291,7 @@ function CheckinItem({
           </div>
 
           <div className={styles.field}>
-            <label className="label">🚧 Blocker</label>
+            <label className="label">Blocker</label>
             <textarea
               value={blocker}
               onChange={(e) => setBlocker(e.target.value)}
@@ -304,7 +301,7 @@ function CheckinItem({
           </div>
 
           <div className={styles.field}>
-            <label className="label">📝 Notes</label>
+            <label className="label">Notes</label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -324,16 +321,16 @@ function CheckinItem({
         <div className={styles.itemActions}>
           <button 
             onClick={() => setShowSnapshot(!showSnapshot)} 
-            className="btn-ghost btn-icon"
+            className="btn-ghost btn-small"
             title="View snapshot"
           >
-            📸
+            Snapshot
           </button>
-          <button onClick={onEdit} className="btn-ghost btn-icon" title="Edit">
-            ✏️
+          <button onClick={onEdit} className="btn-ghost btn-small" title="Edit">
+            Edit
           </button>
-          <button onClick={onDelete} className="btn-ghost btn-icon" title="Delete">
-            🗑️
+          <button onClick={onDelete} className="btn-ghost btn-small" title="Delete">
+            Delete
           </button>
         </div>
       </div>
@@ -367,19 +364,19 @@ function CheckinItem({
 
       {showSnapshot && (
         <div className={styles.snapshot}>
-          <h4 className={styles.snapshotTitle}>📸 Snapshot at check-in</h4>
+          <h4 className={styles.snapshotTitle}>Snapshot at check-in</h4>
           <div className={styles.snapshotGrid}>
             {Object.entries(checkin.snapshotJson).map(([goalId, data]) => {
               const goal = goalMap.get(goalId);
-              if (!goal) return null;
+              const saved = data.title ? data : goal;
               
               return (
                 <div key={goalId} className={styles.snapshotItem}>
-                  <span className={styles.snapshotGoal}>{goal.title}</span>
+                  <span className={styles.snapshotGoal}>{saved?.title ?? 'Deleted resolution'}</span>
                   <span className={styles.snapshotValue}>
                     {data.value}
-                    {goal.target && ` / ${goal.target}`}
-                    {goal.unit && ` ${goal.unit}`}
+                    {saved?.target && ` / ${saved?.target}`}
+                    {saved?.unit && ` ${saved?.unit}`}
                   </span>
                   <span className={`badge ${
                     data.status === 'done' ? 'badge-success' : 
