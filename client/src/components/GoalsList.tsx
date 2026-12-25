@@ -9,9 +9,10 @@ interface GoalsListProps {
   year: number;
   goals: Goal[];
   onUpdate: () => void;
+  onGoalUpdated: (goal: Goal) => void;
 }
 
-export function GoalsList({ classic, year, goals, onUpdate }: GoalsListProps) {
+export function GoalsList({ classic, year, goals, onUpdate, onGoalUpdated }: GoalsListProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -39,9 +40,9 @@ export function GoalsList({ classic, year, goals, onUpdate }: GoalsListProps) {
   };
 
   const handleUpdate = async (id: string, data: UpdateGoalInput) => {
-    await goalsApi.update(id, data);
+    const updatedGoal = await goalsApi.update(id, data);
+    onGoalUpdated(updatedGoal);
     setEditingId(null);
-    onUpdate();
   };
 
   const handleDeleteRequest = (id: string, title: string) => {
@@ -452,6 +453,20 @@ function formatDateLocal(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function formatValueHistory(goal: Goal): string {
+  const previousValue = goal.previousValue;
+  if (previousValue === null || previousValue === undefined) return '';
+
+  if (goal.type === 'binary') {
+    return previousValue >= 100 ? 'Completed' : 'Not completed';
+  }
+  if (goal.type === 'rule') {
+    return `${Math.round(previousValue)}%`;
+  }
+
+  return `${previousValue}${goal.unit ? ` ${goal.unit}` : ''}`;
+}
+
 function getWeekDates(year: number): string[] {
   const today = new Date();
   const dayOfWeek = today.getDay();
@@ -684,6 +699,12 @@ function GoalItem({
     binary: '✓',
     rule: '↻',
   };
+  const valueChangedDate = goal.valueChangedAt ? new Date(goal.valueChangedAt) : null;
+  const hasValidValueChangedDate = valueChangedDate !== null && !Number.isNaN(valueChangedDate.getTime());
+  const formattedValueChangedDate = hasValidValueChangedDate
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(valueChangedDate)
+    : '';
+  const previousValueLabel = formatValueHistory(goal);
 
   if (isEditing) {
     return (
@@ -845,6 +866,26 @@ function GoalItem({
             {Math.round(currentProgress)}%
           </span>
         </div>
+
+        {hasValidValueChangedDate && (
+          <div className={styles.valueHistory}>
+            <span>
+              Last changed{' '}
+              <time
+                dateTime={goal.valueChangedAt!}
+                title={valueChangedDate!.toLocaleString()}
+              >
+                {formattedValueChangedDate}
+              </time>
+            </span>
+            {previousValueLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Previous: {previousValueLabel}</span>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Milestones to-do list - only show if there are milestones */}
         {localMilestones.length > 0 && (

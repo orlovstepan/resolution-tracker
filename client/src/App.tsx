@@ -78,6 +78,11 @@ function YearView({ year, classic }: { year: number; classic: boolean }) {
   const [error, setError] = useState('');
   const [revision, refresh] = useState(0);
   const onUpdate = useCallback(() => refresh(v => v + 1), []);
+  const handleGoalUpdated = useCallback((updatedGoal: Goal) => {
+    setGoals((currentGoals) =>
+      currentGoals?.map((goal) => goal.id === updatedGoal.id ? updatedGoal : goal) ?? null
+    );
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -101,7 +106,7 @@ function YearView({ year, classic }: { year: number; classic: boolean }) {
       {goals && <>
           <ProgressSummary goals={goals} year={year} classic={classic} />
           <div className="grid-2">
-            <GoalsList classic={classic} year={year} goals={goals} onUpdate={onUpdate} />
+            <GoalsList classic={classic} year={year} goals={goals} onUpdate={onUpdate} onGoalUpdated={handleGoalUpdated} />
             <CheckinsList classic={classic} key={selectedMonth} checkins={checkins} goals={goals}
               selectedMonth={selectedMonth} onMonthChange={value => {
                 setCheckins([]);
