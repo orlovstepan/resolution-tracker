@@ -52,9 +52,11 @@ router.post('/signup', async (req: AuthRequest, res: Response) => {
     });
 
     // Create sample goals for new user (one of each type)
+    const year = Math.max(2027, user.createdAt.getFullYear());
     await prisma.goal.createMany({
       data: DEFAULT_GOALS.map((goal) => ({
         userId: user.id,
+        year,
         title: goal.title,
         type: goal.type,
         target: goal.target,
