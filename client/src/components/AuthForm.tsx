@@ -33,19 +33,26 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.card}>
-        <div className={styles.header}>
-          <div className={styles.logoWrapper}>
-            <Mark />
-            <h1 className={styles.title}>Resolution Tracker</h1>
-          </div>
-          <p className={styles.subtitle}>Set yearly goals and reflect on your progress each month.</p>
+    <main className={styles.container}>
+      <div className={styles.header}>
+        <div className={styles.logoWrapper}>
+          <Mark />
+          <h1 className={styles.title}>Resolution Tracker</h1>
         </div>
+        <p className={styles.subtitle}>
+          Set goals for the year. Track habits, mark milestones, and record progress toward a target.
+        </p>
+        <p className={styles.subtitle}>
+          Each month, write a short check-in about what went well and what got in the way.
+        </p>
+        <img className={styles.landscape} src="/summit.svg" alt="" />
+      </div>
 
+      <div className={styles.card}>
         <div className={styles.tabs}>
           <button
             type="button"
+            aria-pressed={mode === 'login'}
             className={`${styles.tab} ${mode === 'login' ? styles.tabActive : ''}`}
             onClick={() => setMode('login')}
           >
@@ -53,6 +60,7 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
           </button>
           <button
             type="button"
+            aria-pressed={mode === 'signup'}
             className={`${styles.tab} ${mode === 'signup' ? styles.tabActive : ''}`}
             onClick={() => setMode('signup')}
           >
@@ -62,7 +70,7 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
 
         <form onSubmit={handleSubmit} className={styles.form}>
           {error && (
-            <div className={styles.error}>
+            <div role="alert" className={styles.error}>
               {error}
             </div>
           )}
@@ -109,7 +117,7 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
           )}
         </p>
       </div>
-    </div>
+    </main>
   );
 }
 

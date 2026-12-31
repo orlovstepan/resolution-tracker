@@ -3,7 +3,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  gap: clamp(40px, 7vw, 100px);
+  padding: 40px 24px;
+
+  @media (max-width: 850px) {
+    flex-direction: column;
+    gap: 28px;
+    padding: 32px 18px;
+  }
 }
 
 .card {
@@ -12,7 +19,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 40px;
+  padding: clamp(22px, 4vw, 40px);
   box-shadow: var(--shadow-lg);
   animation: slideUp 0.4s ease forwards;
 }
@@ -29,39 +36,38 @@
 }
 
 .header {
-  text-align: center;
-  margin-bottom: 32px;
+  width: 100%;
+  max-width: 460px;
 }
 
 .logoWrapper {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 12px;
-  margin-bottom: 8px;
-}
+  margin-bottom: 22px;
 
-.logoImage {
-  width: 72px;
-  height: auto;
-  object-fit: contain;
-  flex-shrink: 0;
+  svg { flex-shrink: 0; }
 }
 
 .title {
-  font-size: 24px;
-  font-weight: 700;
-  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  line-height: 1.2;
-  display: inline-block;
+  font-size: clamp(23px, 4vw, 38px);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
 }
 
 .subtitle {
+  margin-top: 12px;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: clamp(16px, 2vw, 18px);
+}
+
+.landscape {
+  display: block;
+  width: 100%;
+  margin-top: 28px;
+  border-radius: var(--radius-lg);
+
+  @media (max-width: 850px) { display: none; }
 }
 
 .tabs {

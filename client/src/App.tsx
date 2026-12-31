@@ -30,10 +30,12 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const today = new Date();
   const current = today.getFullYear();
   const isDecember = today.getMonth() === 11;
-  const [year, setYear] = useState(current);
-  const [history, setHistory] = useState<number[]>([]);
+  const [selectedYear, setYear] = useState<number | null>(null);
+  const [history, setHistory] = useState<number[] | null>(null);
   const [historyError, setHistoryError] = useState(false);
-  const previousYears = history.filter(y => y < current);
+  const planningOnly = current === 2026 && isDecember && !history?.includes(current);
+  const year = selectedYear ?? (planningOnly ? current + 1 : current);
+  const previousYears = (history ?? []).filter(y => y < current);
 
   const loadHistory = useCallback(() => {
     setHistoryError(false);
@@ -46,6 +48,10 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
     setYear(nextYear);
   }
 
+  if (current === 2026 && isDecember && !history && !historyError) {
+    return <main className="container" role="status">Loading…</main>;
+  }
+
   const classic = year < 2027;
   const yearPicker = (
     <div className="years" role="group" aria-label="Resolution year">
@@ -56,9 +62,11 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
           {previousYears.map(y => <option key={y}>{y}</option>)}
         </select>
       )}
-      <button aria-pressed={year === current} onClick={() => selectYear(current)}>{current}</button>
+      {!planningOnly && (
+        <button aria-pressed={year === current} onClick={() => selectYear(current)}>{current}</button>
+      )}
       {isDecember && (
-        <button aria-pressed={year === current + 1} onClick={() => selectYear(current + 1)}>Plan {current + 1}</button>
+        <button aria-pressed={year === current + 1} onClick={() => selectYear(current + 1)}>{planningOnly ? '' : 'Plan '}{current + 1}</button>
       )}
     </div>
   );
