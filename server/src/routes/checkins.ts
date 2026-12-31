@@ -14,7 +14,7 @@ const updateCheckinSchema = z.object({
 });
 
 const createCheckinSchema = updateCheckinSchema.extend({
-  monthKey: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
+  monthKey: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2]|H1)$/),
 });
 
 router.get('/', async (req: AuthRequest, res: Response) => {
@@ -48,8 +48,14 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   try {
     const { monthKey, ...reflection } = createCheckinSchema.parse(req.body);
 
+    const year = Number(monthKey.slice(0, 4));
+    if (monthKey.endsWith('-H1') && Date.now() < Date.UTC(year, 5, 30)) {
+      res.status(400).json({ error: 'Half-year check-ins open on June 30.' });
+      return;
+    }
+
     const goals = await prisma.goal.findMany({
-      where: { userId: req.userId, year: Number(monthKey.slice(0, 4)) },
+      where: { userId: req.userId, year },
       select: { id: true, title: true, target: true, unit: true, value: true, status: true },
     });
 

@@ -298,9 +298,10 @@
 }
 
 .notes {
-  font-size: 13px;
-  color: var(--text-muted);
-  font-style: italic;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 14px;
+  color: var(--text-secondary);
 }
 
 // Stepper for counter goals

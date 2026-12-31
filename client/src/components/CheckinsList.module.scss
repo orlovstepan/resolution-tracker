@@ -70,6 +70,7 @@
 }
 
 .itemHeader {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -92,6 +93,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.section p {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  min-width: 0;
 }
 
 .section {
@@ -212,6 +219,6 @@
   .controls {
     justify-content: space-between;
     .monthSelect { flex: 1; min-width: 0; }
-    button { white-space: nowrap; }
+    button { flex: none; width: auto; white-space: nowrap; }
   }
 }

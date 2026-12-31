@@ -27,11 +27,13 @@ function App() {
 }
 
 function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
-  const current = new Date().getFullYear();
+  const today = new Date();
+  const current = today.getFullYear();
+  const isDecember = today.getMonth() === 11;
   const [year, setYear] = useState(current);
   const [history, setHistory] = useState<number[]>([]);
   const [historyError, setHistoryError] = useState(false);
-  const years = [...new Set([current, current + 1, ...history])].sort((a, b) => a - b);
+  const previousYears = history.filter(y => y < current);
 
   const loadHistory = useCallback(() => {
     setHistoryError(false);
@@ -39,31 +41,42 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   }, []);
   useEffect(loadHistory, [loadHistory]);
 
+  function selectYear(nextYear: number) {
+    if (year < current) loadHistory();
+    setYear(nextYear);
+  }
+
   const classic = year < 2027;
   const yearPicker = (
     <div className="years" role="group" aria-label="Resolution year">
-      {years.some(y => y < current) && (
+      {previousYears.length > 0 && (
         <select aria-label="Previous years" value={year < current ? year : ''}
-          onChange={event => setYear(Number(event.target.value))}>
+          onChange={event => selectYear(Number(event.target.value))}>
           <option value="" disabled>History</option>
-          {years.filter(y => y < current).map(y => <option key={y}>{y}</option>)}
+          {previousYears.map(y => <option key={y}>{y}</option>)}
         </select>
       )}
-      <button aria-pressed={year === current} onClick={() => setYear(current)}>{current}</button>
-      <button aria-pressed={year === current + 1} onClick={() => setYear(current + 1)}>Plan {current + 1}</button>
+      <button aria-pressed={year === current} onClick={() => selectYear(current)}>{current}</button>
+      {isDecember && (
+        <button aria-pressed={year === current + 1} onClick={() => selectYear(current + 1)}>Plan {current + 1}</button>
+      )}
     </div>
   );
 
   return (
     <div className={classic ? 'classic' : 'modern'}>
-      <Header user={user} onLogout={onLogout} yearPicker={classic ? yearPicker : null} />
-      <main className="container">
-        {!classic && <div className="heading">
-          <h1>Year overview</h1>
-          {yearPicker}
-        </div>}
-        {historyError && <p role="alert">Couldn’t load history. <button className="btn-secondary" onClick={loadHistory}>Retry</button></p>}
-        <YearView key={year} year={year} classic={classic} />
+      <Header user={user} onLogout={onLogout} />
+      <main>
+        <div className="container overview">
+          <div className="heading">
+            <h1>Year overview</h1>
+            {yearPicker}
+          </div>
+        </div>
+        <div className="container tracker">
+          {historyError && <p role="alert">Couldn’t load history. <button className="btn-secondary" onClick={loadHistory}>Retry</button></p>}
+          <YearView key={year} year={year} classic={classic} />
+        </div>
       </main>
     </div>
   );

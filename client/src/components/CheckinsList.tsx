@@ -59,25 +59,31 @@ export function CheckinsList({
     label: new Date(year, index).toLocaleDateString('en-US', { month: 'long', year: classic ? 'numeric' : undefined }),
   }));
 
+  const halfYearKey = `${year}-H1`;
+  const isHalfYear = selectedMonth === halfYearKey;
+  const halfYearAvailable = Date.now() >= Date.UTC(year, 5, 30);
+
   const formatMonth = (monthKey: string) => {
-    const [year, month] = monthKey.split('-');
-    const date = new Date(parseInt(year), parseInt(month) - 1);
+    if (monthKey === halfYearKey) return `January–June ${year}`;
+    const [yearText, month] = monthKey.split('-');
+    const date = new Date(parseInt(yearText), parseInt(month) - 1);
     return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   };
 
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h2 className={styles.title}>{classic ? '📅 Monthly Check-ins' : 'Monthly check-ins'}</h2>
+        <h2 className={styles.title}>{isHalfYear ? 'Half-year check-in' : classic ? '📅 Monthly Check-ins' : 'Monthly check-ins'}</h2>
         <div className={styles.controls}>
           <select 
-            aria-label="Check-in month" value={selectedMonth}
+            aria-label="Check-in period" value={selectedMonth}
             onChange={(e) => onMonthChange(e.target.value)}
             className={styles.monthSelect}
           >
             {monthOptions.map((m) => (
               <option key={m.value} value={m.value}>{m.label}</option>
             ))}
+            {halfYearAvailable && <option value={halfYearKey}>Half-year</option>}
           </select>
           <button 
             onClick={() => setShowCreateForm(!showCreateForm)} 
@@ -88,8 +94,15 @@ export function CheckinsList({
         </div>
       </div>
 
+      {halfYearAvailable && !isHalfYear && !showCreateForm && (
+        <button className="btn-ghost" onClick={() => onMonthChange(halfYearKey)}>
+          Half-year check-in · January–June {year}
+        </button>
+      )}
+
       {showCreateForm && (
         <CheckinForm
+          halfYear={isHalfYear}
           month={formatMonth(selectedMonth)}
           onSubmit={handleCreate}
           onCancel={() => setShowCreateForm(false)}
@@ -112,7 +125,9 @@ export function CheckinsList({
 
         {checkins.length === 0 && !showCreateForm && (
           <div className={styles.empty}>
-            {classic ? <>
+            {isHalfYear ? (
+              <p>Reflect on the first six months and decide what to change for the rest of {year}.</p>
+            ) : classic ? <>
               <p>No check-ins for {formatMonth(selectedMonth)} yet.</p>
               <p className={styles.emptyHint}>Create one to snapshot your current progress!</p>
             </> : <>
@@ -144,12 +159,13 @@ export function CheckinsList({
 }
 
 interface CheckinFormProps {
+  halfYear: boolean;
   month: string;
   onSubmit: (data: UpdateCheckinInput) => void;
   onCancel: () => void;
 }
 
-function CheckinForm({ month, onSubmit, onCancel }: CheckinFormProps) {
+function CheckinForm({ halfYear, month, onSubmit, onCancel }: CheckinFormProps) {
   const [highlight, setHighlight] = useState('');
   const [blocker, setBlocker] = useState('');
   const [notes, setNotes] = useState('');
@@ -177,7 +193,7 @@ function CheckinForm({ month, onSubmit, onCancel }: CheckinFormProps) {
         <textarea aria-label="Highlight"
           value={highlight}
           onChange={(e) => setHighlight(e.target.value)}
-          placeholder="What went well this month?"
+          placeholder={halfYear ? "What progress are you proud of from January through June?" : "What went well this month?"}
           rows={2}
         />
       </div>
@@ -187,7 +203,7 @@ function CheckinForm({ month, onSubmit, onCancel }: CheckinFormProps) {
         <textarea aria-label="Blocker"
           value={blocker}
           onChange={(e) => setBlocker(e.target.value)}
-          placeholder="What held you back?"
+          placeholder={halfYear ? "What slowed your progress in the first six months?" : "What held you back?"}
           rows={2}
         />
       </div>
@@ -197,7 +213,7 @@ function CheckinForm({ month, onSubmit, onCancel }: CheckinFormProps) {
         <textarea aria-label="Notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Any additional thoughts..."
+          placeholder={halfYear ? "What will you change for the second half of the year?" : "Any additional thoughts..."}
           rows={2}
         />
       </div>
@@ -239,6 +255,7 @@ function CheckinItem({
   const [saving, setSaving] = useState(false);
   const [showSnapshot, setShowSnapshot] = useState(false);
 
+  const halfYear = checkin.monthKey.endsWith("-H1");
   const createdAt = new Date(checkin.createdAt);
   const formattedDate = createdAt.toLocaleDateString('en-US', {
     weekday: 'short',
@@ -285,7 +302,7 @@ function CheckinItem({
             <textarea
               value={highlight}
               onChange={(e) => setHighlight(e.target.value)}
-              placeholder="What went well this month?"
+              placeholder={halfYear ? "What progress are you proud of from January through June?" : "What went well this month?"}
               rows={2}
             />
           </div>
@@ -295,7 +312,7 @@ function CheckinItem({
             <textarea
               value={blocker}
               onChange={(e) => setBlocker(e.target.value)}
-              placeholder="What held you back?"
+              placeholder={halfYear ? "What slowed your progress in the first six months?" : "What held you back?"}
               rows={2}
             />
           </div>
@@ -305,7 +322,7 @@ function CheckinItem({
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Any additional thoughts..."
+              placeholder={halfYear ? "What will you change for the second half of the year?" : "Any additional thoughts..."}
               rows={2}
             />
           </div>

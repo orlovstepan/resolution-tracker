@@ -59,16 +59,13 @@ const updateGoalSchema = z.object({
 
 router.get('/years', async (req: AuthRequest, res: Response) => {
   try {
-    const where = { userId: req.userId };
-    const [goals, checkins] = await Promise.all([
-      prisma.goal.findMany({ where, select: { year: true }, distinct: ['year'] }),
-      prisma.monthlyCheckin.findMany({ where, select: { monthKey: true }, distinct: ['monthKey'] }),
-    ]);
-    const years = new Set(goals.map(goal => goal.year));
-    for (const { monthKey } of checkins) {
-      if (/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(monthKey)) years.add(Number(monthKey.slice(0, 4)));
-    }
-    res.json([...years].sort((a, b) => b - a));
+    const goals = await prisma.goal.findMany({
+      where: { userId: req.userId },
+      select: { year: true },
+      distinct: ['year'],
+      orderBy: { year: 'desc' },
+    });
+    res.json(goals.map(goal => goal.year));
   } catch (error) {
     console.error('Get years error:', error);
     res.status(500).json({ error: 'Internal server error' });

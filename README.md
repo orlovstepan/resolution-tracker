@@ -1,6 +1,6 @@
 # 🎯 Resolution Tracker
 
-A minimal web application to track yearly resolutions and monthly check-ins. Built with React + TypeScript (frontend) and Express + Prisma + SQLite (backend).
+A minimal web application to track yearly resolutions and monthly check-ins. Built with React + TypeScript (frontend) and Express + Prisma + PostgreSQL (backend).
 
 ## Features
 
@@ -18,39 +18,51 @@ A minimal web application to track yearly resolutions and monthly check-ins. Bui
 
 - **Frontend:** React 18, TypeScript, Vite
 - **Backend:** Node.js, Express, TypeScript
-- **Database:** SQLite (Prisma ORM)
+- **Database:** PostgreSQL (Prisma ORM)
 - **Auth:** JWT with httpOnly cookies
 
 ---
 
 ## 🚀 Quick Start (Local Development)
 
-### Prerequisites
-- Node.js 18+
-
-### Setup
+Use Node.js 18+ and a local PostgreSQL database. Run these commands from the project root for a fresh checkout with Docker running. If you already have a configured database, keep your existing `server/.env` and skip database creation.
 
 ```bash
-# 1. Install dependencies
-cd server && npm install
-cd ../client && npm install
+npm --prefix server install
+npm --prefix client install
 
-# 2. Create server/.env file
-cd ../server
-echo 'DATABASE_URL="file:./dev.db"
-JWT_SECRET="your-secret-key-change-in-production"
-CLIENT_URL="http://localhost:5173"' > .env
+# Create a local database and configuration once.
+(
+  set -eC
+  db_password=$(openssl rand -hex 24)
+  umask 077
+  cat > server/.env <<EOF
+DATABASE_URL="postgresql://postgres:${db_password}@127.0.0.1:5432/resolution_tracker"
+JWT_SECRET="$(openssl rand -hex 32)"
+CLIENT_URL="http://localhost:5173"
+EOF
+  docker run -d --name resolution-tracker-db -p 127.0.0.1:5432:5432 \
+    -v resolution-tracker-data:/var/lib/postgresql/data \
+    -e POSTGRES_DB=resolution_tracker -e POSTGRES_PASSWORD="$db_password" postgres:16-alpine
+)
+```
 
-# 3. Initialize database
-npx prisma generate
-npx prisma db push
+Once PostgreSQL is ready, initialize the local schema from the project root.
 
-# 4. Start servers (in separate terminals)
-# Terminal 1:
-cd server && npm run dev
+```bash
+(cd server && npx prisma db push)
+```
 
-# Terminal 2:
-cd client && npm run dev
+### Start local development
+
+With Docker running, start the existing database if stopped (`docker start resolution-tracker-db`). Run these commands in separate terminals from the project root.
+
+```bash
+# Terminal 1
+npm run dev:server
+
+# Terminal 2
+npm run dev:client
 ```
 
 App runs at **http://localhost:5173**
@@ -208,7 +220,7 @@ npx prisma db push
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `DATABASE_URL` | Database connection string | `file:./dev.db` or `postgresql://...` |
+| `DATABASE_URL` | Database connection string | `postgresql://...` |
 | `JWT_SECRET` | Secret for signing JWTs (use a long random string) | `a8f7d3k2m9x...` |
 | `NODE_ENV` | Environment (`development` or `production`) | `production` |
 | `CLIENT_URL` | Frontend URL (for CORS, only needed if separate) | `https://app.example.com` |
@@ -231,7 +243,7 @@ npx prisma db push
 - `DELETE /api/goals/:id` - Delete goal
 
 ### Check-ins
-- `GET /api/checkins?month=YYYY-MM` - List check-ins
+- `GET /api/checkins?month=YYYY-MM` - List check-ins. Use `YYYY-H1` for the January–June review, available from June 30 (UTC).
 - `POST /api/checkins` - Create check-in
 - `PATCH /api/checkins/:id` - Update check-in
 - `DELETE /api/checkins/:id` - Delete check-in
